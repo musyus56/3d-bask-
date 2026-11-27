@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Baskı Fiyat Paneli</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: dilimleyici yazılımı gibi bir masaüstü uygulaması — sakin, hassas, hızlı
+   IDEA: slicer arayüzü: solda malzeme makarası listesi, ortada baskı tablası önizlemesi, sağda fiyat
+   PICTURE: izometrik baskı tablası üzerinde seçili malzeme renginde, gram ve süreyle büyüyen parça
+   COLOUR and TYPE: açık soğuk gri zemin, beyaz paneller, kobalt #2448e8 fiyat alanı, lacivert-siyah mürekkep; Manrope + Inter
+   LAYOUT: üst çubukta sekmeler; Hesapla = 3 sütun (malzeme | parça+önizleme | fiyat); Teklif = form | kâğıt; Malzemeler = düzenlenebilir tablo */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0c1017);--pan:light-dark(#fff,#151b26);--ink:light-dark(#111827,#e7ebf3);--mute:light-dark(#667085,#98a2b3);--line:light-dark(#e1e5ec,#253043);--in:light-dark(#f5f7fa,#0f141d);--co:#2448e8;--co2:light-dark(#1d3bd1,#6f8bff);--soft:light-dark(#e8edff,#1a2547);--bad:#e5484d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big,.brand{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em}
+h2{font-size:22px;font-weight:800;margin:0}
+h3{font-size:15px;font-weight:700;margin:0 0 12px}
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:var(--pan);border-bottom:1px solid var(--line)}
+.top .in{max-width:1400px;margin:0 auto;padding:10px max(3vw,14px);display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--co);display:grid;place-items:center}
+.tabs{display:flex;gap:4px;background:var(--in);border:1px solid var(--line);padding:4px;border-radius:12px;overflow-x:auto}
+.cloud{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--mute);white-space:nowrap}.cloud i{width:9px;height:9px;border-radius:50%;background:#f59e0b}.cloud[data-s=ok] i{background:#12b76a}.cloud[data-s=off] i{background:#98a2b3}
+.arc{display:grid;gap:8px}.arc .r{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--in)}.arc small{color:var(--mute)}.arc b{font-family:Manrope,sans-serif}
+.tabs a{flex:none;text-decoration:none;color:var(--mute);font-weight:600;padding:9px 14px;border-radius:9px;min-height:40px;display:flex;align-items:center;gap:6px}
+.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+@media(max-width:520px){.tabs a{flex:1;justify-content:center;padding:9px 8px;font-size:14px}}
+.tabs a[aria-current=page]{background:var(--pan);color:var(--ink);box-shadow:0 1px 3px #0000001f}
+.cnt{background:var(--co);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 7px}
+.cnt:empty{display:none}
+main{max-width:1400px;margin:0 auto;padding:20px max(3vw,14px) 40px}
+.view{display:none}.view.on{display:block}
+.vh{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 16px}
+.vh p{margin:4px 0 0;color:var(--mute)}
+.pan{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:18px}
+/* form */
+label{display:block;font-size:12.5px;font-weight:600;color:var(--mute);margin-bottom:5px}
+input,select,textarea{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-height:44px}
+textarea{min-height:80px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--co) 45%,transparent);outline-offset:1px;border-color:var(--co)}
+.u{position:relative}.u input{padding-right:52px}.u span{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--mute);pointer-events:none;white-space:nowrap}
+.g{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.s2{grid-column:span 2}.sa{grid-column:1/-1}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--pan);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap}
+button:hover,.btn:hover{border-color:var(--co2)}
+.pri{background:var(--co)!important;border-color:var(--co)!important;color:#fff!important}
+.sm{min-height:36px;padding:0 12px;font-size:14px}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+/* calc layout */
+.calc{display:grid;grid-template-columns:250px minmax(0,1fr) 340px;gap:16px;align-items:start}
+.spools{display:grid;gap:6px}
+.sp{justify-content:flex-start;text-align:left;width:100%;padding:10px 12px;min-height:56px;border-radius:11px;background:transparent;border:1px solid transparent}
+.sp:hover{background:var(--in);border-color:var(--line)}
+.sp[aria-pressed=true]{background:var(--soft);border-color:var(--co2)}
+.reel{width:30px;height:30px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--pan) 0 4px,var(--sw) 5px 11px,color-mix(in srgb,var(--sw) 70%,#000) 12px 13px,var(--sw) 14px);box-shadow:inset 0 0 0 1px #0002}
+.sp b{display:block;font-weight:700}.sp small{color:var(--mute);font-weight:500;font-size:12.5px}
+.mid{display:grid;gap:16px}
+.plate{position:relative;background:linear-gradient(180deg,light-dark(#f7f9fc,#111723),light-dark(#e9edf4,#0e131c));border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.plate svg{display:block;width:100%;height:auto;max-height:300px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);background:var(--pan)}
+.stats div{padding:10px 14px;border-left:1px solid var(--line)}.stats div:first-child{border:0}
+.stats small{display:block;color:var(--mute);font-size:12px}.stats b{font:700 17px Manrope,sans-serif;white-space:nowrap}
+.tag{position:absolute;left:14px;top:12px;font-size:12.5px;font-weight:600;color:var(--mute);background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+/* price */
+.price{position:sticky;top:76px;display:grid;gap:12px}
+.hero{background:var(--co);color:#fff;border-radius:14px;padding:20px;box-shadow:0 18px 40px -22px #2448e8aa}
+.hero .l{font-size:13px;opacity:.85}
+.big{font-size:clamp(44px,5vw,60px);font-weight:800;line-height:1;margin:8px 0 6px;white-space:nowrap}
+.hero .sub{font-size:13px;opacity:.85}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:16px 0 12px;background:#ffffff26;gap:2px}
+.bar i{display:block;height:100%;transition:width .35s}
+.leg{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13.5px}
+.leg span:nth-child(even){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}
+.fin label{display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
+.fin input{font:800 24px Manrope,sans-serif}
+.badge{font-size:11px;font-weight:700;color:#fff;background:#f59e0b;border-radius:20px;padding:1px 8px}
+.kp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.kp div{background:var(--in);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.kp small{display:block;color:var(--mute);font-size:12px}.kp b{font:700 17px Manrope,sans-serif;white-space:nowrap}
+.kp b.neg{color:var(--bad)}
+.two{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+/* quote */
+.quote{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;align-items:start}
+.ql{display:grid;gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap}
+.n{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+td input{min-height:38px;padding:6px 8px;font-size:15px}
+td.n input{text-align:right;max-width:110px;margin-left:auto}
+.x{min-height:36px;padding:0 10px;color:var(--bad);border:0;background:transparent}
+.empty{color:var(--mute);text-align:center;padding:22px 0!important}
+.acts{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px}
+.paper{background:#fff;color:#1d2433;border-radius:6px;padding:clamp(18px,3vw,40px);box-shadow:0 1px 2px #0000000f,0 20px 50px -26px #1b2a5580;font-size:14px;position:sticky;top:76px}
+.paper .hd{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.paper h3{font:800 28px Manrope,sans-serif;margin:0;color:#111827;letter-spacing:-.02em}
+.paper .stripe{height:6px;border-radius:3px;background:linear-gradient(90deg,#2448e8 0 40%,#e1e7ff 40%);margin-bottom:20px}
+.paper .meta{text-align:right;font-size:13px;color:#4b5565}
+.paper .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;background:#f5f7fb;border-radius:8px;padding:12px 14px}
+.paper .k{font-size:11px;color:#7a8597;font-weight:600}
+.paper th{color:#7a8597}.paper th,.paper td{border-color:#e7ebf2}
+.tot{margin-left:auto;width:min(300px,100%);margin-top:12px}
+.tot div{display:flex;justify-content:space-between;padding:4px 0;font-variant-numeric:tabular-nums}
+.tot .gt{margin-top:6px;padding:10px 12px;border-radius:8px;background:#2448e8;color:#fff;font:800 18px Manrope,sans-serif}
+.paper .note{margin-top:20px;font-size:12.5px;color:#4b5565;white-space:pre-wrap}
+.sig{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:40px;font-size:12px;color:#7a8597}.sig div{border-top:1px solid #d5dbe5;padding-top:6px}
+/* materials table */
+.mt td input[type=color]{width:44px;padding:3px;cursor:pointer}
+.mt td.nm input{font-weight:700;min-width:120px}
+.mt td.calc2{font:700 15px Manrope,sans-serif}
+.pos{color:light-dark(#067647,#47cd89)}.neg{color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,90px);background:var(--ink);color:var(--pan);padding:11px 18px;border-radius:10px;font-weight:600;transition:transform .25s;z-index:9}
+.toast.on{transform:translate(-50%,0)}
+@media(max-width:1180px){.calc{grid-template-columns:220px minmax(0,1fr)}.price{grid-column:1/-1;position:static;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:860px){.calc,.quote{grid-template-columns:minmax(0,1fr)}.spools{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.price{grid-template-columns:minmax(0,1fr)}.paper{position:static}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.tabs{margin-left:0;width:100%}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:520px){.g3,.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g2 .s2,.g3 .s2{grid-column:1/-1}.acts{grid-template-columns:1fr}.paper .cols{grid-template-columns:1fr}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:12px;padding-top:9px}.stack td:empty{display:none}td.n input{max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{body{background:#fff}.top,.noprint{display:none!important}main{padding:0}.view{display:none!important}#v-teklif{display:block!important}.quote{display:block}.paper{box-shadow:none;padding:0;position:static}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="brand"><span class="logo"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 14h12M4 11h10M5 8h8M6 5h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Baskı Fiyat</div>
+  <span class="cloud" id="cloud" data-s="wait"><i></i><span>Buluta bağlanıyor…</span></span>
+  <nav class="tabs" aria-label="Bölümler">
+    <a href="#hesapla" data-v="hesapla">Hesapla</a>
+    <a href="#teklif" data-v="teklif">Teklif <span class="cnt" id="cnt"></span></a>
+    <a href="#malzemeler" data-v="malzemeler">Malzemeler</a>
+    <a href="#ayarlar" data-v="ayarlar">Ayarlar</a>
+  </nav>
+</div></header>
+
+<main>
+<!-- HESAPLA -->
+<section class="view" id="v-hesapla">
+  <div class="calc">
+    <div class="pan">
+      <h3>Malzeme</h3>
+      <div class="spools" id="spools"></div>
+      <p class="hint">Fiyatları <a href="#malzemeler" style="color:var(--co2)">Malzemeler</a> sekmesinden düzenle.</p>
+    </div>
+
+    <div class="mid">
+      <div class="pan">
+        <div class="vh" style="margin:0 0 14px"><h2>Parça</h2><button class="sm" id="resetJob">Temizle</button></div>
+        <div class="g g3">
+          <div class="s2"><label for="ad">Ürün / parça adı</label><input id="ad" placeholder="ör. Dişli kapak v2"></div>
+          <div><label for="renk">Renk</label><input id="renk" placeholder="ör. Siyah"></div>
+          <div><label for="gram">Malzeme (1 adet)</label><div class="u"><input id="gram" type="number" min="0" step="0.1" inputmode="decimal"><span>gram</span></div></div>
+          <div><label for="saat">Baskı süresi</label><div class="u"><input id="saat" type="number" min="0" step="1" inputmode="numeric"><span>saat</span></div></div>
+          <div><label for="dk">Dakika</label><div class="u"><input id="dk" type="number" min="0" max="59" step="1" inputmode="numeric"><span>dk</span></div></div>
+          <div><label for="haz">Hazırlık</label><div class="u"><input id="haz" type="number" min="0" step="1"><span>dk</span></div></div>
+          <div><label for="son">Son işlem</label><div class="u"><input id="son" type="number" min="0" step="1"><span>dk</span></div></div>
+          <div><label for="eks">Ekstra (boya, kutu…)</label><div class="u"><input id="eks" type="number" min="0" step="0.5"><span>₺</span></div></div>
+        </div>
+      </div>
+      <div class="plate">
+        <span class="tag" id="ptag">PETG</span>
+        <svg id="pv" viewBox="0 0 400 250" role="img" aria-label="Baskı tablası önizlemesi"></svg>
+        <div class="stats">
+          <div><small>Malzeme</small><b id="stG">0 g</b></div>
+          <div><small>Baskı süresi</small><b id="stH">0 sa</b></div>
+          <div><small>Gram maliyeti</small><b id="stM">₺0</b></div>
+          <div><small>Toplam malzeme</small><b id="stT">0 g</b></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="price" aria-live="polite">
+      <div class="hero">
+        <div class="l">Hesaplanan birim fiyat · KDV hariç</div>
+        <div class="big" id="oner">₺0</div>
+        <div class="sub" id="maliyetTxt"></div>
+        <div class="bar" id="bar"></div>
+        <div class="leg" id="leg"></div>
+      </div>
+      <div class="pan fin">
+        <div class="two">
+          <div><label for="sonF">Son birim fiyat <span id="elle"></span></label><div class="u"><input id="sonF" type="number" min="0" step="1" inputmode="decimal"><span>₺</span></div></div>
+          <div><label for="adet">Adet</label><input id="adet" type="number" min="1" step="1" inputmode="numeric"></div>
+        </div>
+        <div class="kp">
+          <div><small>Net kazanç</small><b id="kGercek">₺0</b></div>
+          <div><small>Marj</small><b id="kMarj">%0</b></div>
+          <div><small>Toplam · <span id="kAdet">1</span> adet</small><b id="kTop">₺0</b></div>
+          <div><small>KDV dahil</small><b id="kKdv">₺0</b></div>
+        </div>
+        <div class="g g2"><button class="pri" id="ekle">Teklife ekle</button><button id="geri">Hesaplanana dön</button></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- TEKLİF -->
+<section class="view" id="v-teklif">
+  <div class="vh noprint"><div><h2>Teklif</h2><p>Kalemleri düzenle, bilgileri doldur; sağdaki kâğıt anında güncellenir.</p></div><button class="sm" id="yeniQ">Yeni teklif</button></div>
+  <div class="quote">
+    <div class="ql noprint">
+      <div class="pan">
+        <h3>Kalemler</h3>
+        <table class="stack"><thead><tr><th>Ürün</th><th class="n">Adet</th><th class="n">Birim ₺</th><th class="n">Tutar</th><th></th></tr></thead><tbody id="items"></tbody></table>
+        <div class="g g2" style="margin-top:14px">
+          <div><label for="isk">İskonto</label><div class="u"><input id="isk" type="number" min="0" step="1"><span>%</span></div></div>
+          <div><label for="kdvMod">KDV gösterimi</label><select id="kdvMod"><option value="haric">KDV hariç + KDV ekle</option><option value="dahil">KDV dahil fiyatlar</option><option value="yok">KDV gösterme</option></select></div>
+        </div>
+      </div>
+      <div class="pan">
+        <h3>Müşteri</h3>
+        <div class="g g2">
+          <div><label for="m_ad">Ad soyad / yetkili</label><input id="m_ad"></div>
+          <div><label for="m_firma">Firma</label><input id="m_firma"></div>
+          <div><label for="m_tel">Telefon</label><input id="m_tel" inputmode="tel" placeholder="05xx xxx xx xx"></div>
+          <div><label for="m_mail">E-posta</label><input id="m_mail" inputmode="email"></div>
+        </div>
+      </div>
+      <div class="pan">
+        <h3>Koşullar</h3>
+        <div class="g g2">
+          <div><label for="q_no">Teklif no</label><input id="q_no"></div>
+          <div><label for="q_tarih">Tarih</label><input id="q_tarih" type="date"></div>
+          <div><label for="q_gec">Geçerlilik</label><div class="u"><input id="q_gec" type="number" min="1"><span>gün</span></div></div>
+          <div><label for="q_tes">Teslim süresi</label><input id="q_tes"></div>
+          <div class="sa"><label for="q_not">Notlar / şartlar</label><textarea id="q_not"></textarea></div>
+        </div>
+      </div>
+      <div class="acts"><button class="pri" id="yazdir">Yazdır / PDF</button><button id="kopya">Metni kopyala</button><a class="btn" id="wa" href="#" target="_blank" rel="noopener">WhatsApp</a></div>
+      <button id="arsivle">Teklifi buluta kaydet</button>
+      <p class="hint" style="margin:0">PDF için: Yazdır → hedef olarak “PDF olarak kaydet”.</p>
+    </div>
+    <div class="paper" id="paper"></div>
+  </div>
+  <div class="pan noprint" style="margin-top:16px">
+    <div class="vh" style="margin:0 0 12px"><h3 style="margin:0">Kayıtlı teklifler</h3><input id="arcQ" placeholder="No veya müşteri ara" style="max-width:260px"></div>
+    <div class="arc" id="arc"><p class="hint" style="margin:0">Bulut bağlantısı kurulunca kayıtlı teklifler burada listelenir.</p></div>
+  </div>
+</section>
+
+<!-- MALZEMELER -->
+<section class="view" id="v-malzemeler">
+  <div class="vh"><div><h2>Malzemeler</h2><p>Kilo alış fiyatından gram maliyeti çıkar. Gram satış ve saat fiyatı müşteriye verilen fiyatı belirler.</p></div><button class="pri sm" id="matAdd">+ Malzeme ekle</button></div>
+  <div class="pan" style="padding:6px 14px">
+    <table class="stack mt"><thead><tr><th>Renk</th><th>Malzeme</th><th class="n">Kilo alış</th><th class="n">Gram maliyeti</th><th class="n">Gram satış</th><th class="n">Gram kârı</th><th class="n">Saat fiyatı</th><th></th></tr></thead><tbody id="mats"></tbody></table>
+  </div>
+</section>
+
+<!-- AYARLAR -->
+<section class="view" id="v-ayarlar">
+  <div class="vh"><div><h2>Ayarlar</h2><p>Tüm hesaplarda kullanılan atölye değerleri. Bu tarayıcıda saklanır.</p></div></div>
+  <div class="pan">
+    <div class="g g4">
+      <div><label for="s_isc">İşçilik ücreti</label><div class="u"><input id="s_isc" type="number" step="1"><span>₺/saat</span></div></div>
+      <div><label for="s_watt">Yazıcı gücü</label><div class="u"><input id="s_watt" type="number" step="10"><span>W</span></div></div>
+      <div><label for="s_kwh">Elektrik</label><div class="u"><input id="s_kwh" type="number" step="0.1"><span>₺/kWh</span></div></div>
+      <div><label for="s_fire">Fire payı</label><div class="u"><input id="s_fire" type="number" step="1"><span>%</span></div></div>
+      <div><label for="s_kdv">KDV</label><div class="u"><input id="s_kdv" type="number" step="1"><span>%</span></div></div>
+      <div><label for="s_min">Minimum iş bedeli</label><div class="u"><input id="s_min" type="number" step="10"><span>₺</span></div></div>
+      <div><label for="s_yuv">Fiyat yuvarlama</label><select id="s_yuv"><option value="0">Yok</option><option value="1">1 ₺</option><option value="5">5 ₺</option><option value="10">10 ₺</option><option value="50">50 ₺</option></select></div>
+    </div>
+  </div>
+</section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tl=n=>'₺'+(Number(n)||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tl0=n=>'₺'+(Number(n)||0).toLocaleString('tr-TR',{maximumFractionDigits:2});
+const tlg=n=>'₺'+(Number(n)||0).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:3});
+const num=id=>parseFloat(String($(id).value).replace(',','.'))||0;
+const load=(k,d)=>{try{const v=localStorage.getItem(k);return v?{...d,...JSON.parse(v)}:d}catch(e){return d}};
+const KEYMAP={bfp3_set:'ayarlar',bfp3_job:'is',bfp3_q:'teklif'},timers={};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}
+  if(window.FB&&window.FB.ready&&KEYMAP[k]){clearTimeout(timers[k]);timers[k]=setTimeout(()=>window.FB.save(KEYMAP[k],JSON.parse(JSON.stringify(v))),600)}};
+const today=()=>new Date().toISOString().slice(0,10);
+const trDate=d=>d?new Date(d+'T12:00').toLocaleDateString('tr-TR'):'';
+
+const DEF={mats:[{ad:'PLA',kg:650,satis:3,saat:25,sw:'#2448e8'},{ad:'PETG',kg:750,satis:3.5,saat:30,sw:'#0ea5e9'},{ad:'ABS',kg:700,satis:3.5,saat:35,sw:'#f59e0b'},{ad:'ASA',kg:950,satis:4,saat:35,sw:'#8b5cf6'},{ad:'TPU',kg:1100,satis:5,saat:35,sw:'#ec4899'},{ad:'PLA Silk',kg:850,satis:3.5,saat:25,sw:'#eab308'},{ad:'Reçine',kg:1800,satis:8,saat:40,sw:'#64748b'}],
+  isc:250,watt:150,kwh:4.5,fire:5,yuv:'10',kdv:20,min:0};
+const S=load('bfp3_set',DEF);
+S.mats.forEach(m=>{if(m.saat==null)m.saat=S.mak??25;if(m.satis==null)m.satis=3;if(!m.sw)m.sw='#2448e8'});
+const J=load('bfp3_job',{ad:'Dişli kapak v2',mat:'PETG',renk:'Siyah',gram:84,saat:5,dk:40,adet:4,haz:10,son:15,eks:0});
+const Q=load('bfp3_q',{items:[],isk:0,kdvMod:'haric',m_ad:'',m_firma:'',m_tel:'',m_mail:'',q_no:'',q_tarih:today(),q_gec:15,q_tes:'3–5 iş günü',q_not:'Fiyatlar Türk Lirası cinsindendir.\nTeklif onayından sonra üretime başlanır. Kargo ücreti alıcıya aittir.',seq:1});
+let override=null;
+const saveS=()=>save('bfp3_set',S);
+const gr=m=>(+m.kg||0)/1000;
+const COLS={malzeme:'#ffffff',baski:'#9fb3ff',iscilik:'#5f7cf5',ekstra:'#ffd166'};
+const NAMES={malzeme:'Malzeme',baski:'Baskı süresi',iscilik:'İşçilik',ekstra:'Ekstra'};
+
+/* routing */
+const VIEWS=['hesapla','teklif','malzemeler','ayarlar'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'hesapla';
+  VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
+  document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  window.scrollTo(0,0);}
+addEventListener('hashchange',route);
+
+/* materials */
+const curMat=()=>S.mats.find(m=>m.ad===J.mat)||S.mats[0]||{ad:'—',kg:0,satis:0,saat:0,sw:'#999'};
+function renderSpools(){
+  if(!S.mats.some(m=>m.ad===J.mat)&&S.mats[0])J.mat=S.mats[0].ad;
+  $('spools').innerHTML=S.mats.map((m,i)=>`<button class="sp" style="--sw:${esc(m.sw)}" data-c="${i}" aria-pressed="${m.ad===J.mat}"><span class="reel"></span><span><b>${esc(m.ad)}</b><small>${tlg(+m.satis||0)}/g · ${tl0(m.saat)}/sa</small></span></button>`).join('')||'<p class="hint">Malzeme yok.</p>';
+}
+const gk=m=>(+m.satis||0)-gr(m);
+function renderMats(){
+  $('mats').innerHTML=S.mats.map((m,i)=>`<tr>
+    <td><input type="color" data-i="${i}" data-f="sw" value="${esc(m.sw)}" aria-label="Renk"></td>
+    <td class="nm"><input data-i="${i}" data-f="ad" value="${esc(m.ad)}" aria-label="Malzeme adı"></td>
+    <td class="n"><div class="u"><input type="number" min="0" step="10" data-i="${i}" data-f="kg" value="${esc(m.kg)}"><span>₺/kg</span></div></td>
+    <td class="n calc2" id="gc${i}">${tlg(gr(m))}/g</td>
+    <td class="n"><div class="u"><input type="number" min="0" step="0.1" data-i="${i}" data-f="satis" value="${esc(m.satis)}"><span>₺/g</span></div></td>
+    <td class="n calc2 ${gk(m)<0?'neg':'pos'}" id="gk${i}">${tlg(gk(m))}/g</td>
+    <td class="n"><div class="u"><input type="number" min="0" step="1" data-i="${i}" data-f="saat" value="${esc(m.saat)}"><span>₺/sa</span></div></td>
+    <td class="n"><button class="x" data-del="${i}" aria-label="${esc(m.ad)} sil">Sil</button></td></tr>`).join('')
+    ||'<tr><td colspan="8" class="empty">Henüz malzeme yok.</td></tr>';
+  renderSpools();
+}
+
+const setIds=['isc','watt','kwh','fire','yuv','kdv','min'];
+const jobIds=['ad','renk','gram','saat','dk','adet','haz','son','eks'];
+const qIds=['isk','kdvMod','m_ad','m_firma','m_tel','m_mail','q_no','q_tarih','q_gec','q_tes','q_not'];
+const newNo=()=>`TKL-${today().replace(/-/g,'')}-${String(Q.seq||1).padStart(3,'0')}`;
+const rnd=v=>{const r=+S.yuv;return r?Math.ceil(v/r)*r:Math.round(v*100)/100};
+
+function calc(){
+  const m=curMat();const h=num('saat')+num('dk')/60;const g=num('gram');
+  const c={malzeme:g*(+m.satis||0),baski:h*(+m.saat||0),iscilik:(num('haz')+num('son'))/60*S.isc,ekstra:num('eks')};
+  const satis=Object.values(c).reduce((a,b)=>a+b,0);
+  const mm=g*(1+S.fire/100)*gr(m),el=S.watt/1000*h*S.kwh,maliyet=mm+el+c.ekstra;
+  const adet=Math.max(1,Math.round(num('adet'))||1);
+  let oner=rnd(satis);if(S.min&&oner*adet<S.min)oner=rnd(S.min/adet);
+  return {c,maliyet,el,oner,adet,h,g,mat:m.ad,m};
+}
+
+/* build plate preview */
+function drawPlate(r){
+  const sw=r.m.sw||'#2448e8',cx=200,cy=172;
+  const a=Math.min(92,22+Math.sqrt(r.g)*5.2),b=a/2,H=Math.max(8,Math.min(118,8+r.h*10));
+  const P=pts=>pts.map(p=>p.join(',')).join(' ');
+  const Lp=[cx-140,cy],Tp=[cx,cy-70],Rp=[cx+140,cy],Bp=[cx,cy+70],lp=(A,B,t)=>[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];
+  let grid='';for(let i=1;i<14;i++){const t=i/14,p1=lp(Lp,Bp,t),p2=lp(Tp,Rp,t),q1=lp(Lp,Tp,t),q2=lp(Bp,Rp,t);grid+=`<line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}"/><line x1="${q1[0]}" y1="${q1[1]}" x2="${q2[0]}" y2="${q2[1]}"/>`}
+  let lines='';for(let y=5;y<H;y+=5){lines+=`<line x1="${cx-a}" y1="${cy-y}" x2="${cx}" y2="${cy+b-y}"/><line x1="${cx}" y1="${cy+b-y}" x2="${cx+a}" y2="${cy-y}"/>`}
+  $('pv').innerHTML=`<defs><clipPath id="pc"><polygon points="${P([[cx-140,cy],[cx,cy-70],[cx+140,cy],[cx,cy+70]])}"/></clipPath></defs>
+   <polygon points="${P([[cx-140,cy],[cx,cy+70],[cx,cy+78],[cx-140,cy+8]])}" style="fill:light-dark(#c9d0dc,#232c3b)"/>
+   <polygon points="${P([[cx,cy+70],[cx+140,cy],[cx+140,cy+8],[cx,cy+78]])}" style="fill:light-dark(#b4bccb,#1b2230)"/>
+   <polygon points="${P([[cx-140,cy],[cx,cy-70],[cx+140,cy],[cx,cy+70]])}" style="fill:light-dark(#dfe4ec,#2a3445)"/>
+   <g clip-path="url(#pc)" style="stroke:light-dark(#c4cbd8,#36425a)" stroke-width="1">${grid}</g>
+   <ellipse cx="${cx}" cy="${cy+b*.2}" rx="${a*1.15}" ry="${b*1.15}" fill="#0b1220" opacity=".12"/>
+   <polygon points="${P([[cx-a,cy],[cx,cy+b],[cx,cy+b-H],[cx-a,cy-H]])}" fill="${esc(sw)}"/>
+   <polygon points="${P([[cx-a,cy],[cx,cy+b],[cx,cy+b-H],[cx-a,cy-H]])}" fill="#000" opacity=".12"/>
+   <polygon points="${P([[cx,cy+b],[cx+a,cy],[cx+a,cy-H],[cx,cy+b-H]])}" fill="${esc(sw)}"/>
+   <polygon points="${P([[cx,cy+b],[cx+a,cy],[cx+a,cy-H],[cx,cy+b-H]])}" fill="#000" opacity=".3"/>
+   <g stroke="#000" stroke-opacity=".14" stroke-width="1">${lines}</g>
+   <polygon points="${P([[cx-a,cy-H],[cx,cy-b-H],[cx+a,cy-H],[cx,cy+b-H]])}" fill="${esc(sw)}"/>
+   <polygon points="${P([[cx-a,cy-H],[cx,cy-b-H],[cx+a,cy-H],[cx,cy+b-H]])}" fill="#fff" opacity=".22"/>
+   <polyline points="${P([[cx-a,cy-H],[cx,cy-b-H],[cx+a,cy-H]])}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>
+   <g transform="translate(${cx} ${cy-b-H-34})"><rect x="-18" y="-22" width="36" height="20" rx="4" style="fill:light-dark(#1f2937,#cbd5e1)"/><path d="M-7 -2h14l-5 12h-4z" style="fill:light-dark(#9aa4b2,#94a3b8)"/><circle cx="0" cy="13" r="2.5" fill="#ff7a45"/></g>`;
+  $('ptag').textContent=r.mat;
+  $('stG').textContent=r.g.toLocaleString('tr-TR',{maximumFractionDigits:1})+' g';
+  $('stH').textContent=`${Math.floor(r.h)} sa ${Math.round((r.h%1)*60)} dk`;
+  $('stM').textContent=tlg(gr(r.m))+'/g';
+  $('stT').textContent=(r.g*r.adet).toLocaleString('tr-TR',{maximumFractionDigits:1})+' g';
+}
+
+function update(){
+  const r=calc();const fin=override??r.oner;
+  if(document.activeElement!==$('sonF'))$('sonF').value=fin;
+  $('oner').textContent=tl0(r.oner);
+  $('maliyetTxt').textContent=`${r.mat} · ${tlg(+r.m.satis||0)}/g satış · ${tl0(r.m.saat)}/saat`;
+  const tot=Object.values(r.c).reduce((a,b)=>a+b,0)||1;
+  $('bar').innerHTML=Object.entries(r.c).filter(([,v])=>v>0).map(([k,v])=>`<i style="width:${v/tot*100}%;background:${COLS[k]}" title="${NAMES[k]}"></i>`).join('');
+  $('leg').innerHTML=Object.entries(r.c).filter(([k,v])=>v>0||k==='malzeme').map(([k,v])=>`<span><i class="dot" style="background:${COLS[k]}"></i>${NAMES[k]}</span><span>${tl(v)}</span>`).join('')
+    +`<span style="opacity:.75">Maliyet (malzeme${r.el?', elektrik':''}${r.c.ekstra?', ekstra':''})</span><span style="opacity:.75">−${tl(r.maliyet)}</span>`;
+  const kar=fin-r.maliyet;
+  $('kGercek').textContent=tl(kar);$('kGercek').className=kar<0?'neg':'';
+  $('kMarj').textContent='%'+(fin?(kar/fin*100):0).toLocaleString('tr-TR',{maximumFractionDigits:1});
+  $('kAdet').textContent=r.adet;$('kTop').textContent=tl(fin*r.adet);$('kKdv').textContent=tl(fin*r.adet*(1+S.kdv/100));
+  $('elle').innerHTML=override!=null?'<span class="badge">elle düzenlendi</span>':'';
+  drawPlate(r);
+  jobIds.forEach(k=>J[k]=$(k).value);save('bfp3_job',J);
+}
+
+/* quote */
+function totals(){const ara=Q.items.reduce((a,i)=>a+i.birim*i.adet,0),isk=ara*(+Q.isk||0)/100,net=ara-isk,kdv=Q.kdvMod==='yok'?0:net*S.kdv/100;return {ara,isk,net,kdv,genel:net+kdv}}
+function renderItems(){
+  $('cnt').textContent=Q.items.length||'';
+  $('items').innerHTML=Q.items.length?Q.items.map((it,i)=>`<tr><td><b>${esc(it.ad||'Parça')}</b><br><small style="color:var(--mute)">${esc(it.mat)}${it.renk?' · '+esc(it.renk):''} · ${esc(it.gram)} g · ${esc(it.sure)}</small></td>
+    <td class="n"><input type="number" min="1" data-i="${i}" data-f="adet" value="${esc(it.adet)}" aria-label="Adet" style="max-width:70px"></td>
+    <td class="n"><input type="number" min="0" step="1" data-i="${i}" data-f="birim" value="${esc(it.birim)}" aria-label="Birim fiyat"></td>
+    <td class="n">${tl(it.birim*it.adet)}</td><td class="n"><button class="x" data-del="${i}">Sil</button></td></tr>`).join('')
+    :`<tr><td colspan="5" class="empty">Henüz kalem yok. Hesapla sekmesinde “Teklife ekle”ye bas.</td></tr>`;
+  renderPaper();
+}
+function renderPaper(){
+  const t=totals(),dahil=Q.kdvMod==='dahil',k=1+S.kdv/100,p=v=>tl(dahil?v*k:v);
+  const gec=Q.q_tarih?new Date(new Date(Q.q_tarih+'T12:00').getTime()+(+Q.q_gec||0)*864e5).toLocaleDateString('tr-TR'):'';
+  $('paper').innerHTML=`<div class="hd"><h3>Fiyat teklifi</h3><div class="meta"><div><b style="color:#111827">${esc(Q.q_no)}</b></div><div>Tarih: ${esc(trDate(Q.q_tarih))}</div>${gec?`<div>Son geçerlilik: ${esc(gec)}</div>`:''}</div></div>
+    <div class="stripe"></div>
+    <div class="cols"><div><div class="k">Sayın</div><div><b>${esc(Q.m_ad||'—')}</b>${Q.m_firma?'<br>'+esc(Q.m_firma):''}</div><div>${[Q.m_tel,Q.m_mail].filter(Boolean).map(esc).join(' · ')}</div></div>
+    <div><div class="k">Teslim süresi</div><div>${esc(Q.q_tes||'—')}</div></div></div>
+    <table><thead><tr><th>#</th><th>Açıklama</th><th class="n">Adet</th><th class="n">Birim${dahil?' (KDV dahil)':''}</th><th class="n">Tutar</th></tr></thead><tbody>
+    ${Q.items.length?Q.items.map((it,i)=>`<tr><td>${i+1}</td><td>${esc(it.ad||'Parça')}<br><small style="color:#7a8597">${esc(it.mat)}${it.renk?', '+esc(it.renk):''} · 3D baskı</small></td><td class="n">${esc(it.adet)}</td><td class="n">${p(it.birim)}</td><td class="n">${p(it.birim*it.adet)}</td></tr>`).join(''):'<tr><td colspan="5" style="color:#9aa4b2;text-align:center;padding:20px">Kalem eklenmedi</td></tr>'}
+    </tbody></table>
+    <div class="tot">${dahil?'':`<div><span>Ara toplam</span><span>${tl(t.ara)}</span></div>`}
+    ${t.isk?`<div><span>İskonto (%${esc(Q.isk)})</span><span>−${p(t.isk)}</span></div>`:''}
+    ${Q.kdvMod==='haric'?`<div><span>KDV (%${esc(S.kdv)})</span><span>${tl(t.kdv)}</span></div>`:''}
+    <div class="gt"><span>Genel toplam</span><span>${tl(t.genel)}</span></div>${dahil?`<div style="font-size:12px;color:#7a8597"><span>İçindeki KDV (%${esc(S.kdv)})</span><span>${tl(t.kdv)}</span></div>`:''}</div>
+    ${Q.q_not?`<div class="note">${esc(Q.q_not)}</div>`:''}
+    <div class="sig"><div>Teklifi veren</div><div>Onaylayan (ad, imza)</div></div>`;
+  save('bfp3_q',Q);
+  $('wa').href='https://wa.me/'+waNum()+'?text='+encodeURIComponent(text());
+}
+function waNum(){let d=(Q.m_tel||'').replace(/\D/g,'');if(d.startsWith('0'))d='9'+d;else if(d.length===10)d='90'+d;return d}
+function text(){
+  const t=totals(),dahil=Q.kdvMod==='dahil',k=1+S.kdv/100,p=v=>tl(dahil?v*k:v);
+  const L=['Fiyat Teklifi',`No: ${Q.q_no}  Tarih: ${trDate(Q.q_tarih)}`];
+  if(Q.m_ad)L.push(`Sayın ${Q.m_ad}${Q.m_firma?' ('+Q.m_firma+')':''}`);L.push('');
+  Q.items.forEach((it,i)=>L.push(`${i+1}. ${it.ad||'Parça'} (${it.mat}) — ${it.adet} adet × ${p(it.birim)} = ${p(it.birim*it.adet)}`));
+  L.push('');if(t.isk)L.push(`İskonto %${Q.isk}: −${p(t.isk)}`);
+  if(Q.kdvMod==='haric')L.push(`Ara toplam: ${tl(t.net)}`,`KDV %${S.kdv}: ${tl(t.kdv)}`);
+  L.push(`Genel toplam: ${tl(t.genel)}${dahil?' (KDV dahil)':''}`);
+  if(Q.q_tes)L.push(`Teslim: ${Q.q_tes}`);if(Q.q_gec)L.push(`Geçerlilik: ${Q.q_gec} gün`);if(Q.q_not)L.push('',Q.q_not);
+  return L.join('\n');
+}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* init */
+function fillAll(){
+  if(!Array.isArray(S.mats))S.mats=Object.values(S.mats||{});
+  S.mats.forEach(m=>{if(m.saat==null)m.saat=25;if(m.satis==null)m.satis=3;if(!m.sw)m.sw='#2448e8'});
+  if(!Array.isArray(Q.items))Q.items=Object.values(Q.items||{});
+  renderMats();setIds.forEach(k=>$('s_'+k).value=S[k]);jobIds.forEach(k=>$(k).value=J[k]??'');
+  if(!Q.q_no)Q.q_no=newNo();qIds.forEach(k=>$(k).value=Q[k]??'');override=null;update();renderItems();
+}
+fillAll();route();
+
+/* cloud bridge */
+let ARC={};
+const qTotal=q=>{const ara=(q.items||[]).reduce((a,i)=>a+i.birim*i.adet,0),net=ara-ara*(+q.isk||0)/100;return q.kdvMod==='yok'?net:net*(1+S.kdv/100)};
+function renderArc(){
+  const f=($('arcQ').value||'').toLocaleLowerCase('tr');
+  const list=Object.entries(ARC).map(([k,v])=>({k,...v})).filter(r=>!f||(`${r.q_no} ${r.m_ad||''} ${r.m_firma||''}`).toLocaleLowerCase('tr').includes(f)).sort((a,b)=>(b.ts||0)-(a.ts||0));
+  $('arc').innerHTML=list.length?list.map(r=>`<div class="r"><div><b>${esc(r.q_no)}</b> · ${esc(r.m_ad||r.m_firma||'Müşterisiz')}<br><small>${esc(trDate(r.q_tarih))} · ${(r.items||[]).length} kalem · ${tl(qTotal(r))}</small></div><button class="sm" data-open="${esc(r.k)}">Aç</button><button class="x" data-rm="${esc(r.k)}">Sil</button></div>`).join('')
+    :'<p class="hint" style="margin:0">Henüz kayıtlı teklif yok.</p>';
+}
+const keyOf=no=>String(no||'teklif').replace(/[.#$\[\]\/]/g,'-');
+function archive(silent){if(!window.FB||!window.FB.ready){toast('Bulut bağlantısı yok');return false}
+  const d=JSON.parse(JSON.stringify(Q));delete d.seq;d.ts=Date.now();window.FB.put('arsiv/'+keyOf(Q.q_no),d);if(!silent)toast('Teklif buluta kaydedildi');return true}
+window.APP={
+  apply(d){if(!d)return false;let any=false;
+    if(d.ayarlar){Object.assign(S,d.ayarlar);any=true}
+    if(d.is){Object.assign(J,d.is);any=true}
+    if(d.teklif){Object.assign(Q,{items:[]},d.teklif);any=true}
+    if(any){try{localStorage.setItem('bfp3_set',JSON.stringify(S));localStorage.setItem('bfp3_job',JSON.stringify(J));localStorage.setItem('bfp3_q',JSON.stringify(Q))}catch(e){}fillAll()}
+    return any},
+  state(){return {ayarlar:JSON.parse(JSON.stringify(S)),is:JSON.parse(JSON.stringify(J)),teklif:JSON.parse(JSON.stringify(Q))}},
+  status(st,msg){const c=$('cloud');c.dataset.s=st;c.lastElementChild.textContent=msg},
+  arc(v){ARC=v||{};renderArc()}
+};
+$('arcQ').addEventListener('input',renderArc);
+$('arc').addEventListener('click',e=>{const o=e.target.dataset.open,r=e.target.dataset.rm;
+  if(o&&ARC[o]){const d={...ARC[o]};delete d.ts;Object.assign(Q,{items:[]},d);fillAll();save('bfp3_q',Q);toast('Teklif açıldı');scrollTo(0,0)}
+  if(r){if(e.target.dataset.sure){window.FB.del('arsiv/'+r);toast('Silindi')}else{e.target.dataset.sure=1;e.target.textContent='Emin misin?';setTimeout(()=>{e.target.textContent='Sil';delete e.target.dataset.sure},2500)}}});
+$('arsivle').onclick=()=>archive();
+
+/* events */
+jobIds.forEach(k=>$(k).addEventListener('input',update));
+$('sonF').addEventListener('input',()=>{override=$('sonF').value===''?null:num('sonF');update()});
+$('geri').onclick=()=>{override=null;update()};
+setIds.forEach(k=>{const el=$('s_'+k);el.addEventListener('input',()=>{S[k]=k==='yuv'?el.value:(parseFloat(el.value)||0);saveS();update();renderPaper()})});
+$('spools').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;J.mat=S.mats[b.dataset.c].ad;override=null;renderSpools();update()});
+$('mats').addEventListener('input',e=>{const {i,f}=e.target.dataset;if(i==null)return;const m=S.mats[i],old=m.ad;
+  m[f]=(f==='kg'||f==='saat'||f==='satis')?(parseFloat(e.target.value)||0):e.target.value;if(f==='ad'&&J.mat===old)J.mat=m.ad;
+  $('gc'+i).textContent=tlg(gr(m))+'/g';const g=$('gk'+i);g.textContent=tlg(gk(m))+'/g';g.className='n calc2 '+(gk(m)<0?'neg':'pos');
+  saveS();renderSpools();update()});
+$('mats').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!=null){S.mats.splice(+d,1);saveS();renderMats();update()}});
+$('matAdd').onclick=()=>{S.mats.push({ad:'Yeni malzeme',kg:0,satis:0,saat:25,sw:'#14b8a6'});saveS();renderMats();const ins=$('mats').querySelectorAll('input[data-f=ad]');const l=ins[ins.length-1];l.focus();l.select()};
+qIds.forEach(k=>$(k).addEventListener('input',()=>{Q[k]=$(k).value;renderPaper()}));
+$('ekle').onclick=()=>{const r=calc(),fin=override??r.oner;
+  Q.items.push({ad:$('ad').value.trim(),mat:r.mat,renk:$('renk').value.trim(),gram:r.g,sure:`${Math.floor(r.h)} sa ${Math.round((r.h%1)*60)} dk`,adet:r.adet,birim:fin});
+  override=null;update();renderItems();toast(`Teklife eklendi · ${Q.items.length} kalem`)};
+$('items').addEventListener('input',e=>{const {i,f}=e.target.dataset;if(i==null)return;Q.items[i][f]=f==='adet'?Math.max(1,parseInt(e.target.value)||1):(parseFloat(e.target.value)||0);
+  e.target.closest('tr').cells[3].textContent=tl(Q.items[i].birim*Q.items[i].adet);renderPaper()});
+$('items').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!=null){Q.items.splice(+d,1);renderItems()}});
+$('resetJob').onclick=()=>{['ad','renk','gram','saat','dk','eks'].forEach(k=>$(k).value='');$('adet').value=1;$('haz').value=10;$('son').value=10;override=null;update()};
+$('yeniQ').onclick=()=>{if(Q.items.length)archive(true);Q.seq=(Q.seq||1)+1;Object.assign(Q,{items:[],isk:0,m_ad:'',m_firma:'',m_tel:'',m_mail:'',q_tarih:today()});Q.q_no=newNo();qIds.forEach(k=>$(k).value=Q[k]??'');renderItems();toast('Yeni teklif açıldı')};
+$('kopya').onclick=async()=>{try{await navigator.clipboard.writeText(text());toast('Teklif metni kopyalandı')}catch(e){toast('Kopyalama engellendi')}};
+$('yazdir').onclick=()=>{try{window.print()}catch(e){toast('Yazdırma açılamadı')}};
+}
+</script>
+<script type="module">
+const firebaseConfig={
+  apiKey:"AIzaSyAkwiwp83PF_6iplGXz9SXJ4W8x7Fv-7Jo",
+  authDomain:"baski-1c270.firebaseapp.com",
+  databaseURL:"https://baski-1c270-default-rtdb.firebaseio.com",
+  projectId:"baski-1c270",
+  storageBucket:"baski-1c270.firebasestorage.app",
+  messagingSenderId:"694841991588",
+  appId:"1:694841991588:web:2dd51ae6e63b5c31a4a131"
+};
+const ROOT='baskiFiyat';
+const APP=window.APP;
+try{
+  const {initializeApp}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const {getDatabase,ref,get,set,remove,onValue}=await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js");
+  const db=getDatabase(initializeApp(firebaseConfig));
+  const r=p=>ref(db,ROOT+'/'+p);
+  const fail=e=>{console.error(e);APP.status('off','Buluta yazılamadı (kurallar?)')};
+  window.FB={ready:false,
+    save:(k,v)=>set(r(k),v).then(()=>APP.status('ok','Bulutta kayıtlı')).catch(fail),
+    put:(p,v)=>set(r(p),v).catch(fail),
+    del:p=>remove(r(p)).catch(fail)};
+  const snap=await Promise.race([get(ref(db,ROOT)),new Promise((_,j)=>setTimeout(()=>j(new Error('zaman aşımı')),9000))]);
+  const d=snap.val();
+  if(!APP.apply(d)){const st=APP.state();await set(r('ayarlar'),st.ayarlar);await set(r('is'),st.is);await set(r('teklif'),st.teklif)}
+  window.FB.ready=true;APP.status('ok','Bulut bağlı');
+  onValue(r('arsiv'),s=>APP.arc(s.val()),fail);
+  onValue(ref(db,'.info/connected'),s=>{if(window.FB.ready)APP.status(s.val()?'ok':'off',s.val()?'Bulut bağlı':'Çevrimdışı · yerelde saklanıyor')});
+}catch(e){console.error(e);APP.status('off','Çevrimdışı · yerelde saklanıyor')}
+</script>
+</body>
+</html>
